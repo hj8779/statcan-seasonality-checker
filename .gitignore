@@ -15,3 +15,7 @@ last_checkpoint.json
 # Editor
 .DS_Store
 *.log
+
+# Any other env file stays local; only the example is tracked
+.env.*
+!.env.example
