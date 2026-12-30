@@ -64,7 +64,7 @@ export const scanTasks = pgTable(
     uniqueIndex("scan_tasks_vector_id_idx").on(t.vectorId),
     index("scan_tasks_status_idx").on(t.status, t.createdAt),
   ]
-)
+).enableRLS()
 
 export type ScanTask    = typeof scanTasks.$inferSelect
 export type NewScanTask = typeof scanTasks.$inferInsert
@@ -155,7 +155,7 @@ export const vectors = pgTable(
     uniqueIndex("vectors_vector_id_idx").on(t.vectorId),
     index("vectors_table_id_idx").on(t.tableId),
   ]
-)
+).enableRLS()
 
 export type Vector    = typeof vectors.$inferSelect
 export type NewVector = typeof vectors.$inferInsert
@@ -232,7 +232,7 @@ export const analysisResults = pgTable(
     index("analysis_results_vector_id_idx").on(t.vectorId),
     index("analysis_results_analysed_at_idx").on(t.analysedAt),
   ]
-)
+).enableRLS()
 
 export type AnalysisResult    = typeof analysisResults.$inferSelect
 export type NewAnalysisResult = typeof analysisResults.$inferInsert

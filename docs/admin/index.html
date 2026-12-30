@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src https://zrbaxgphijwzzcexdkrb.supabase.co; base-uri 'none'; form-action 'none'" />
+  <title>CANSIM Vector Explorer - Admin</title>
+  <style>
+    :root { color-scheme: light dark; }
+    body { font: 16px/1.5 system-ui, sans-serif; max-width: 22rem; margin: 12vh auto; padding: 0 1rem; }
+    input, button { font: inherit; width: 100%; box-sizing: border-box; padding: .6rem; margin: .25rem 0 .75rem; }
+    [hidden] { display: none; }
+  </style>
+</head>
+<body>
+  <h1>Admin</h1>
+  <p id="msg" role="status"></p>
+  <form id="login" hidden>
+    <label for="email">Email</label>
+    <input id="email" type="email" autocomplete="username" required />
+    <label for="password">Password</label>
+    <input id="password" type="password" autocomplete="current-password" required />
+    <button type="submit">Sign in</button>
+  </form>
+  <button id="logout" type="button" hidden>Sign out</button>
+  <p><a href="../">Back to the dashboard</a></p>
+  <script>
+    // Stores the session where the dashboard's supabase-js client looks for it,
+    // so saves from the dashboard run as the signed-in account.
+    // Write access is enforced by row level security, not by this page.
+    const URL_ = 'https://zrbaxgphijwzzcexdkrb.supabase.co'
+    const KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InpyYmF4Z3BoaWp3enpjZXhka3JiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzIyODgxNDEsImV4cCI6MjA4Nzg2NDE0MX0.eug8NtvmDB7iWIAWIQx53yqKyGOI4iSRD1KSEoZY4is' // public anon key, same as the dashboard
+    const STORE = 'sb-zrbaxgphijwzzcexdkrb-auth-token'
+    const $ = id => document.getElementById(id)
+
+    const call = async (path, body, token) => {
+      const res = await fetch(URL_ + path, {
+        method: 'POST',
+        headers: { apikey: KEY, 'Content-Type': 'application/json', Authorization: 'Bearer ' + (token || KEY) },
+        body: JSON.stringify(body || {}),
+      })
+      const data = res.status === 204 ? null : await res.json()
+      if (!res.ok) throw new Error((data && (data.error_description || data.msg || data.message)) || 'Request failed (' + res.status + ')')
+      return data
+    }
+
+    const read = () => { try { return JSON.parse(localStorage.getItem(STORE)) } catch { return null } }
+    const save = s => {
+      s.expires_at = s.expires_at || Math.floor(Date.now() / 1000) + s.expires_in
+      localStorage.setItem(STORE, JSON.stringify(s))
+    }
+
+    const show = (signedIn, text) => {
+      $('login').hidden = signedIn
+      $('logout').hidden = !signedIn
+      $('msg').textContent = text || ''
+    }
+
+    const showAccount = async s => {
+      const admin = await call('/rest/v1/rpc/is_admin', {}, s.access_token)
+      show(true, 'Signed in as ' + s.user.email + (admin
+        ? '. New analyses will be saved.'
+        : '. This account is not an admin, so nothing will be saved.'))
+    }
+
+    const start = async () => {
+      let s = read()
+      if (!s) return show(false)
+      try {
+        if (s.expires_at - 60 < Date.now() / 1000) {
+          s = await call('/auth/v1/token?grant_type=refresh_token', { refresh_token: s.refresh_token })
+          save(s)
+        }
+        await showAccount(s)
+      } catch (err) {
+        localStorage.removeItem(STORE)
+        show(false, 'Please sign in again.')
+      }
+    }
+
+    $('login').addEventListener('submit', async e => {
+      e.preventDefault()
+      $('msg').textContent = 'Signing in...'
+      try {
+        const s = await call('/auth/v1/token?grant_type=password', { email: $('email').value.trim(), password: $('password').value })
+        save(s)
+        $('password').value = ''
+        await showAccount(s)
+      } catch (err) {
+        show(false, err.message)
+      }
+    })
+
+    $('logout').addEventListener('click', async () => {
+      const s = read()
+      localStorage.removeItem(STORE)
+      show(false, 'Signed out.')
+      try { if (s) await call('/auth/v1/logout?scope=local', {}, s.access_token) } catch {}
+    })
+
+    start()
+  </script>
+</body>
+</html>
